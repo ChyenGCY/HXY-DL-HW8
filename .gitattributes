@@ -1,0 +1,17 @@
+# Normalize line endings for cross-platform clones
+* text=auto eol=lf
+
+# Shell scripts must stay LF
+*.sh text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.pdf binary
+*.pt binary
+*.pth binary
+*.npz binary
+*.safetensors binary

@@ -1,0 +1,5 @@
+epochs=50
+batch_size=32
+lr=0.0002
+generator_params=3576704
+discriminator_params=2766529

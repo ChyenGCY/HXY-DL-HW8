@@ -1,0 +1,4 @@
+# FID vs. real CelebA-64 training images (Inception dim=2048, pytorch-fid)
+# Computed with: python hw8_task3.py fid --real_dir <CELEBA_ROOT> --gan_dir outputs/task3_notebook/gan_fid_png --diffusion_dir outputs/task3_notebook/diffusion/png
+FID_real_vs_GAN=99.66710104387283
+FID_real_vs_diffusion=47.00869624511574

@@ -1,0 +1,24 @@
+[project]
+name = "hw8"
+version = "0"
+description = "HXYDL Homework 8 (diffusion, GANs, Stable Diffusion)"
+requires-python = ">=3.12"
+dependencies = [
+    "torch",
+    "torchvision",
+    "numpy",
+    "matplotlib",
+    "scipy",
+    "pymsgbox",
+    "torchmetrics",
+    "imageio",
+    "diffusers",
+    "transformers",
+    "accelerate",
+    "safetensors",
+    "pytorch-fid",
+    "ipykernel>=7.2.0",
+]
+
+[tool.uv]
+package = false

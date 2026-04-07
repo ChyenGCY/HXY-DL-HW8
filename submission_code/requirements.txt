@@ -1,0 +1,15 @@
+# Homework 8 code submission — pin versions locally if the autograder requires it
+torch>=2.0.0
+torchvision>=0.15.0
+numpy>=1.23.0
+pillow>=9.0.0
+matplotlib>=3.6.0
+
+# Required by assignment
+diffusers>=0.21.0
+transformers>=4.30.0
+pytorch-fid>=0.3.0
+
+# Commonly needed with diffusers / SD
+accelerate>=0.20.0
+safetensors>=0.3.0

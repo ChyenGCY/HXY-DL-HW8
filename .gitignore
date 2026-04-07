@@ -1,0 +1,90 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+.uv-cache/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Environment / secrets ---
+.env
+.env.*
+!.env.example
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# --- Matplotlib / local config ---
+.mplconfig/
+
+# --- Logs ---
+*.log
+
+# --- macOS resource forks ---
+__MACOSX/
+
+# =============================================================================
+# DLStudio (optional local install — not part of this repo)
+# =============================================================================
+DLStudio-2.5.6/
+
+# =============================================================================
+# Datasets & archives — do not commit local training data
+# =============================================================================
+data/
+celeba64/
+datasets/
+**/celeba_dataset*/
+**/PurdueShapes5GAN*/
+*.tar.gz
+*.tar
+*.zip
+*.npz
+
+# Hugging Face / model cache if copied into the repo
+.cache/
+
+# --- Model weights / checkpoints (not source code; download or train locally) ---
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# =============================================================================
+# outputs/ — track report figures only (see hw8_report.md image paths)
+# Ignore bulk generations and checkpoints; keep committed PNG/GIF used in report.
+# (Global *.npz above drops schedule dumps etc.)
+# =============================================================================
+# Task 3: 1024+ PNGs for FID, full diffusion samples, checkpoints, snapshots
+outputs/task3_notebook/gan_fid_png/
+outputs/task3_notebook/diffusion/png/
+# generator.pt covered by global *.pt
+outputs/task3_notebook/snapshot_epoch_*.png
+
+# Task 4: per-image folders not used as report embeds (grids are in repo root)
+outputs/task4_notebook/text_to_face/
+outputs/task4_notebook/sweeps/
+outputs/task4_notebook/inpainting/

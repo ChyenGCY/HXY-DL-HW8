@@ -1,0 +1,24 @@
+Task 3.1.2 — Draft notes (edit to your own wording)
+
+1) Generator architecture and spatial trace:
+The DG1 generator starts from noise shaped (B,100,1,1). It uses ConvTranspose2d layers:
+- 1x1 -> 4x4 with k=4,s=1,p=0
+- 4x4 -> 8x8 with k=4,s=2,p=1
+- 8x8 -> 16x16 with k=4,s=2,p=1
+- 16x16 -> 32x32 with k=4,s=2,p=1
+- 32x32 -> 64x64 with k=4,s=2,p=1
+with channel flow 100->512->256->128->64->3. The output uses Tanh so image values are in [-1,1],
+matching the dataset normalization used in DCGAN training.
+
+2) Minimax game / targets:
+For discriminator updates, there are two phases in each iteration:
+- Real images: target label = 1
+- Fake images from G(z): target label = 0
+This trains D to distinguish true dataset samples from generated samples.
+For generator update, D(G(z)) is compared against target label = 1. This means G is trained
+to produce images that D classifies as real, i.e., to fool D.
+
+3) Why fakes.detach() for discriminator-on-fakes:
+When training D with fake images, fakes.detach() breaks gradient flow into G. So backprop updates
+only D parameters in that phase. If detach() is removed, gradients from D's fake-loss also flow
+into G during D step, mixing objectives and destabilizing the alternating min-max updates.

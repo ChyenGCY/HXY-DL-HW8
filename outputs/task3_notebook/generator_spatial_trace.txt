@@ -1,0 +1,7 @@
+CelebA64Generator spatial trace (H_out = (H_in - 1) * s + k - 2p)
+
+Layer  latent_to_image:  H_in=1, k=4, s=1, p=0  → H_out = 0 + 4 = 4
+Layer  up1:              H_in=4, k=4, s=2, p=1  → H_out = 6 + 4 - 2 = 8
+Layer  up2:              H_in=8  → 16
+Layer  up3:              H_in=16 → 32
+Layer  up4:              H_in=32 → 64  (output 3×64×64, Tanh)

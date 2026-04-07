@@ -1,0 +1,52 @@
+#!/bin/bash
+# Submit a SLURM job that executes a Jupyter notebook (batch, non-interactive).
+#
+# Usage:
+#   ./runnamd3 <job_name> <walltime> <notebook.ipynb>
+# Example:
+#   ./runnamd3 mynb 04:00:00 hw8_task3.ipynb
+#
+# The executed notebook is written next to the input as <name>-executed.ipynb
+# (same directory as the .ipynb you pass).
+
+JOBNAME=${1:?usage: $0 <job_name> <walltime> <notebook.ipynb>}
+TIME=${2:?usage: $0 <job_name> <walltime> <notebook.ipynb>}
+NOTEBOOK=${3:?usage: $0 <job_name> <walltime> <notebook.ipynb>}
+
+LOGFILE=${JOBNAME}.log
+
+NGPU=1
+QUEUE=gpu-h100
+PPN=6
+NPROC=$(($NGPU * $PPN))
+
+# Resolve to absolute path so the heredoc job sees a stable path
+NOTEBOOK=$(readlink -f "$NOTEBOOK")
+
+sbatch << ENDINPUT
+#!/bin/bash
+#SBATCH -A gts-jcgumbart-coda20
+#SBATCH -J ${JOBNAME}
+#SBATCH -p ${QUEUE}
+#SBATCH -t ${TIME}
+#SBATCH -N 1
+#SBATCH --ntasks-per-node=${NPROC}
+#SBATCH --gres=gpu:${NGPU}
+#SBATCH -o ${LOGFILE}
+
+set -euo pipefail
+
+# module purge
+# module load anaconda3
+source /storage/home/hcoda1/8/mye83/r-jcgumbart-0/gcy/.venv/bin/activate
+
+# 2. Activate conda env (or uv: source /path/to/project/.venv/bin/activate)
+# conda activate my_env
+
+# 3. Execute notebook: uses GPU/CPU from this SLURM step (CUDA_VISIBLE_DEVICES set by Slurm)
+NB_DIR=\$(dirname "${NOTEBOOK}")
+NB_BASE=\$(basename "${NOTEBOOK}" .ipynb)
+OUT_NAME="\${NB_BASE}-executed.ipynb"
+cd "\${NB_DIR}"
+jupyter nbconvert --to notebook --execute "\${NB_BASE}.ipynb" --output "\${OUT_NAME}"
+ENDINPUT
