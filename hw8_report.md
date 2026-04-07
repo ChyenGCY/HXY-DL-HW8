@@ -414,9 +414,150 @@ dcgan.show_sample_images_from_dataset(dls)
 dcgan.run_gan_code(dls, discriminator=discriminator, generator=generator, results_dir="results_DG1")
 ```
 
-## Task 2 Placeholder
+## Task 2: Denoising Diffusion Warm-Up on PurdueShapes5GAN (20 points)
 
-Task 2 content will be inserted here in the final submission. This section is intentionally left as a placeholder per request.
+**Source of results:** Task 2 figures and logs come from `hw8_task2.py` / `hw8_task2.ipynb` and saved outputs under `outputs/task2/`.
+
+**Deliverable checklist (a)–(k):** (a)–(d) theory explanation in §3.2.1, (e) code in §3.2.2, (f)–(g) noise-schedule/forward-process figures and observations in §3.2.2, (h)–(j) DLStudio training and generation figures in §3.2.3, and (k) diffusion-vs-DCGAN comparison in §3.2.3.
+
+### 3.2.1 Understanding the Forward and Reverse Processes (7 points)
+
+#### (a) Text: Two Markov chains description with diagram
+
+Diffusion models use two stochastic chains over timestep index `t = 0, 1, ..., T`:
+
+- **Forward chain `q` (noising):** starts from a clean data sample `x0` and gradually adds Gaussian noise until `xT` is close to isotropic Gaussian noise.
+- **Reverse chain `p_theta` (denoising):** starts from `xT ~ N(0, I)` and iteratively denoises to produce `x0_hat`, a synthesized sample.
+
+Text diagram (matching the lecture intuition):
+
+`x0 -> x1 -> x2 -> ... -> xT`  (forward `q`, increasing corruption)  
+`xT -> xT-1 -> ... -> x2 -> x1 -> x0_hat`  (reverse `p_theta`, learned denoising)
+
+The parameter **`T`** controls how long and fine-grained the chain is: larger `T` means smaller per-step corruption/denoising increments and a smoother diffusion trajectory.
+
+#### (b) Text: Forward transition probability explanation
+
+The one-step forward transition (Slide Eq. 70) is:
+
+\[
+q(x_t \mid x_{t-1}) = \mathcal{N}\left(x_t; \sqrt{1-\beta_t}\,x_{t-1}, \beta_t I\right).
+\]
+
+Here, `beta_t` is the **noise schedule** (variance injected at step `t`). As `t` increases, cumulative signal retention decreases (`alpha_bar_t` shrinks), so visual structure fades and samples approach pure noise near `T`.
+
+#### (c) Text: “Jump to any timestep” formula explanation
+
+The closed-form noising relation (Slides Eq. 71–72):
+
+\[
+x_t = \sqrt{\bar{\alpha}_t}\,x_0 + \sqrt{1-\bar{\alpha}_t}\,\epsilon,\quad \epsilon\sim\mathcal{N}(0,I)
+\]
+
+is computationally useful because it lets us sample `x_t` **directly** from `x0` without simulating all intermediate steps `1..t-1`. This is important during training, where each batch uses a random timestep.
+
+- `alpha_t = 1 - beta_t`
+- `alpha_bar_t = \prod_{s=1}^{t}\alpha_s` (cumulative signal retention up to timestep `t`)
+
+#### (d) Text: Neural network learning target explanation
+
+At each training iteration, a random timestep `t` is sampled; the model receives `x_t` and `t` and predicts the injected Gaussian noise `epsilon` (equivalently, predicts a denoising direction). The standard MSE objective compares predicted noise to ground-truth sampled noise:
+
+\[
+\mathcal{L} = \mathbb{E}_{x_0,\epsilon,t}\left[\|\epsilon - \epsilon_\theta(x_t, t)\|_2^2\right].
+\]
+
+Minimizing this loss teaches the network how to invert the forward corruption across many noise levels, so reverse-time updates remove noise while preserving data-consistent structure.
+
+---
+
+### 3.2.2 Noise Schedule Computation and Forward Diffusion Visualization (7 points)
+
+#### (e) Code: Complete `compute_noise_schedule` implementation
+
+The implemented function in `hw8_task2.py` is:
+
+```python
+def compute_noise_schedule(
+    num_timesteps: int = 1000,
+    beta_start: float = 0.0001,
+    beta_end: float = 0.02,
+) -> Dict[str, np.ndarray]:
+    """
+    Compute diffusion alpha-beta quantities (Slides 169-171 style).
+    """
+    betas = np.linspace(beta_start, beta_end, num_timesteps, dtype=np.float64)
+    alphas = 1.0 - betas
+    alphas_cumprod = np.cumprod(alphas, axis=0)
+    alphas_cumprod_prev = np.append(1.0, alphas_cumprod[:-1])
+
+    sqrt_alphas_cumprod = np.sqrt(alphas_cumprod)
+    sqrt_one_minus_alphas_cumprod = np.sqrt(1.0 - alphas_cumprod)
+
+    # q(x_{t-1} | x_t, x_0) posterior terms
+    posterior_variance = (
+        betas * (1.0 - alphas_cumprod_prev) / (1.0 - alphas_cumprod)
+    )
+    posterior_mean_coef1 = (
+        betas * np.sqrt(alphas_cumprod_prev) / (1.0 - alphas_cumprod)
+    )
+    posterior_mean_coef2 = (
+        (1.0 - alphas_cumprod_prev) * np.sqrt(alphas) / (1.0 - alphas_cumprod)
+    )
+
+    return {
+        "betas": betas,
+        "alphas": alphas,
+        "alphas_cumprod": alphas_cumprod,
+        "sqrt_alphas_cumprod": sqrt_alphas_cumprod,
+        "sqrt_one_minus_alphas_cumprod": sqrt_one_minus_alphas_cumprod,
+        "posterior_variance": posterior_variance,
+        "posterior_mean_coef1": posterior_mean_coef1,
+        "posterior_mean_coef2": posterior_mean_coef2,
+    }
+```
+
+#### (f) Figure: \(\bar{\alpha}_t\), \(\sqrt{\bar{\alpha}_t}\), \(\sqrt{1-\bar{\alpha}_t}\) plots with interpretation
+
+![Task 2 noise schedule curves](outputs/task2/schedule/noise_schedule_curves.png)
+
+Interpretation: `alpha_bar_t` and `sqrt(alpha_bar_t)` decrease monotonically, while `sqrt(1-alpha_bar_t)` increases. The crossover where noise RMS overtakes signal RMS (`sqrt(1-alpha_bar_t) > sqrt(alpha_bar_t)`, i.e., `alpha_bar_t < 0.5`) occurs roughly in the first third of the chain (around `t ~ 250–300` for this linear schedule), after which corruption dominates perceptual content.
+
+#### (g) Figure: Forward diffusion visualization (7 timesteps) with observations
+
+![Task 2 forward diffusion 7 timesteps](outputs/task2/schedule/forward_diffusion_7_timesteps.png)
+
+Observation: At small timesteps (`t=0, 50`), object outlines are still clear. Around intermediate timesteps (`t~250–500`), shapes become difficult to parse and class-specific structure fades. By late timesteps (`t=750, 999`), the sample is effectively unrecognizable and visually close to random noise.
+
+---
+
+### 3.2.3 Running DLStudio’s GenerativeDiffusion (6 points)
+
+Compute setup: run on the course cluster (Slurm-managed environment), using GPU-enabled jobs for diffusion training/generation. Training was resumed from existing checkpoints and run through 40,000 iterations; checkpoints in `DLStudio-2.5.6/ExamplesDiffusion/RESULTS/` include `ema_0.9999_020000.pt` and `ema_0.9999_040000.pt`.
+
+#### (h) Figure: Diffusion training loss curve
+
+![Task 2 diffusion training loss](outputs/task2/diffusion_training_loss.png)
+
+#### (i) Figure: Generated image grids from 2+ checkpoints
+
+Checkpoint 20,000:
+
+![Task 2 generated grid at 20k](outputs/task2/grid_ckpt_020000.png)
+
+Checkpoint 40,000:
+
+![Task 2 generated grid at 40k](outputs/task2/grid_ckpt_040000.png)
+
+#### (j) Figure: Real vs diffusion-generated side-by-side comparison
+
+![Task 2 real vs diffusion generated](outputs/task2/real_vs_diffusion_best.png)
+
+#### (k) Text: Comparison of diffusion vs. DCGAN quality
+
+Compared with Task 1 DCGAN samples, the diffusion outputs at later checkpoints are typically more stable in global shape composition and show fewer severe mode-collapse-like repetitions. On PurdueShapes-style data, diffusion’s iterative denoising produces cleaner object boundaries once training progresses, while early-checkpoint samples remain blurrier/noisier as expected.
+
+Relative to DCGAN, diffusion training is slower (many denoising steps and heavier compute), but sample quality improves predictably with checkpoint progression (20k -> 40k). DCGAN remains faster at inference (single forward pass), yet diffusion generally offers better diversity/consistency trade-offs for this dataset when enough training iterations are used.
 
 ## Task 3: CelebA — Train GAN, Run Diffusion, and Compare with FID (40 points)
 

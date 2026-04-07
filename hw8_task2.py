@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Dict, Iterable, List, Sequence
 
@@ -191,6 +192,11 @@ def run_dlstudio_training_until(
     env = os.environ.copy()
     env["PYTHONUNBUFFERED"] = "1"
     cmd = [sys.executable, script]
+    results_dir = os.path.join(examples_dir, "RESULTS")
+    target_ckpt_pattern = os.path.join(results_dir, f"*_{target_iteration:06d}.pt")
+
+    def _target_ckpt_exists() -> bool:
+        return len(glob.glob(target_ckpt_pattern)) > 0
 
     proc = subprocess.Popen(
         cmd,
@@ -212,11 +218,18 @@ def run_dlstudio_training_until(
             if log_fh is not None:
                 log_fh.write(line)
             m = pattern.search(line)
-            if m and int(m.group(1)) >= target_iteration:
+            if m and int(m.group(1)) >= target_iteration + 100:
                 reached = True
                 break
     finally:
         if reached and proc.poll() is None:
+            # The log line can appear slightly before checkpoint file flush.
+            # Wait briefly so we do not terminate before the .pt lands on disk.
+            wait_deadline = time.time() + 180.0
+            while time.time() < wait_deadline:
+                if _target_ckpt_exists():
+                    break
+                time.sleep(1.0)
             proc.terminate()
             try:
                 proc.wait(timeout=20)
